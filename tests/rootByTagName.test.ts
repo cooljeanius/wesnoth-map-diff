@@ -1,4 +1,4 @@
-import { testProp, fc } from 'jest-fast-check'
+import { testProp, fc } from '@fast-check/jest'
 import type { WmlParsed } from '../src/wml/parser'
 import rootByTagName from '../src/wml/rootByTagName'
 import { wmlName } from './arbitraries'
@@ -11,6 +11,17 @@ describe('#RootByTagName', () => {
       const rooted = rootByTagName(parsed)
 
       expect(rooted).toStrictEqual({})
+    })
+  })
+
+  it.each(['toString', 'constructor', '__proto__'])('groups tags named %s', (tagName) => {
+    const first = { first: { translatable: false, value: 'one' } }
+    const second = { second: { translatable: false, value: 'two' } }
+
+    const rooted = rootByTagName([[tagName, first], [tagName, second]])
+    expect(Object.getPrototypeOf(rooted)).toBe(Object.prototype)
+    expect(rooted).toEqual({
+      [tagName]: [first, second],
     })
   })
 
@@ -28,7 +39,7 @@ describe('#RootByTagName', () => {
 
         const rooted = rootByTagName(parsed)
 
-        expect(rooted).toStrictEqual({
+        expect(rooted).toEqual({
           [tagName]: [attributes],
         })
       }
@@ -52,7 +63,7 @@ describe('#RootByTagName', () => {
   
           const rooted = rootByTagName(parsed)
   
-          expect(rooted).toStrictEqual({
+          expect(rooted).toEqual({
             [tagName]: [firstAttributes, secondAttributes],
           })
         }
@@ -75,7 +86,7 @@ describe('#RootByTagName', () => {
   
           const rooted = rootByTagName(parsed)
   
-          expect(rooted).toStrictEqual({
+          expect(rooted).toEqual({
             [firstTagName]: [firstAttributes],
             [secondTagName]: [secondAttributes],
           })

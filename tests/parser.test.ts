@@ -1,4 +1,4 @@
-import { testProp, fc } from 'jest-fast-check'
+import { testProp, fc } from '@fast-check/jest'
 import { parseWml } from '../src/wml/parser'
 import { wmlName, fullAttributeUnmapper, fullAttribute, fullAttributeString, fullAttributeStringUnmapper } from './arbitraries'
 
@@ -27,6 +27,20 @@ describe('#WML Parser', () => {
   })
 
   describe('when tag has one node', () => {
+    it('preserves attributes named __proto__ as own properties', () => {
+      const parsed = parseWml('[tag]\n__proto__=value\n[/tag]')
+
+      expect(parsed.status).toBe(true)
+      if (!parsed.status) {
+        throw new Error('Expected successful parse')
+      }
+
+      const attributes = parsed.value[0][1]
+      expect(Object.getPrototypeOf(attributes)).toBe(Object.prototype)
+      expect(Object.keys(attributes)).toEqual(['__proto__'])
+      expect(attributes.__proto__).toEqual({ translatable: false, value: 'value' })
+    })
+
     describe('which has a text value', () => {
       testProp('returns an object with its attributes', [wmlName(), fullAttribute()], (tagName, attribute) => {
         const source = `

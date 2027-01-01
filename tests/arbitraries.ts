@@ -24,11 +24,14 @@ const wmlValueString = () => fc.stringOf(
 ).filter((value) => (value.trimStart().length > 0) && (value.includes('_ ') === false)).map((value) => value.replace(/"/g, '""test quote""'))
 
 const wmlValueTranslatable = (): fc.Arbitrary<string> => {
-  return fc.convertFromNext(
-    fc.convertToNext(wmlValue()).map(
-      (t) => `_ ${t}`,
-      (t) => (t as string).replace('_ ', '')
-    )
+  return wmlValue().map(
+    (t) => `_ ${t}`,
+    (t) => {
+      if (typeof t !== 'string') {
+        throw new Error('Invalid type')
+      }
+      return t.replace('_ ', '')
+    }
   )
 }
 
@@ -38,23 +41,19 @@ const wmlCommentUnmapper = (comment: string) => {
 }
 
 const wmlComment = (): fc.Arbitrary<string> => {
-  return fc.convertFromNext(
-    fc.convertToNext(
-      fc.tuple(
-        fc.nat({ max: 5 }),
-        fc.lorem()
-      )
-    ).map(
-      ([padding, value]) => `${' '.repeat(padding)}#${value}`,
-      (comment) => {
-        if (typeof comment !== 'string') {
-          throw new Error('Invalid type')
-        }
-
-        const segments = wmlCommentUnmapper(comment)
-        return [segments.padding, segments.value]
+  return fc.tuple(
+    fc.nat({ max: 5 }),
+    fc.lorem()
+  ).map(
+    ([padding, value]) => `${' '.repeat(padding)}#${value}`,
+    (comment) => {
+      if (typeof comment !== 'string') {
+        throw new Error('Invalid type')
       }
-    )
+
+      const segments = wmlCommentUnmapper(comment)
+      return [segments.padding, segments.value]
+    }
   )
 }
 
@@ -72,49 +71,41 @@ const fullAttributeStringUnmapper = (fullAttributeString: string) => {
 }
 
 const fullAttribute = (): fc.Arbitrary<string> => {
-  return fc.convertFromNext(
-    fc.convertToNext(
-      fc.tuple(
-        wmlName(),
-        fc.nat({ max: 5 }),
-        fc.nat({ max: 5 }),
-        wmlValue(),
-        fc.option(wmlComment())
-      )
-    ).map(
-      ([key, keyPadding, valuePadding, value, comment]) => `${key}${' '.repeat(keyPadding)}=${' '.repeat(valuePadding)}${value}${comment ? comment : ''}`,
-      (attribute) => {
-        if (typeof attribute !== 'string') {
-          throw new Error('Invalid type')
-        }
-
-        const segments = fullAttributeUnmapper(attribute)
-        return [segments.key, segments.keyPadding, segments.valuePadding, segments.value, segments.comment]
+  return fc.tuple(
+    wmlName(),
+    fc.nat({ max: 5 }),
+    fc.nat({ max: 5 }),
+    wmlValue(),
+    fc.option(wmlComment())
+  ).map(
+    ([key, keyPadding, valuePadding, value, comment]) => `${key}${' '.repeat(keyPadding)}=${' '.repeat(valuePadding)}${value}${comment ? comment : ''}`,
+    (attribute) => {
+      if (typeof attribute !== 'string') {
+        throw new Error('Invalid type')
       }
-    )
+
+      const segments = fullAttributeUnmapper(attribute)
+      return [segments.key, segments.keyPadding, segments.valuePadding, segments.value, segments.comment ?? null]
+    }
   )
 }
 
 const fullAttributeString = (): fc.Arbitrary<string> => {
-  return fc.convertFromNext(
-    fc.convertToNext(
-      fc.tuple(
-        wmlName(),
-        fc.nat({ max: 5 }),
-        fc.nat({ max: 5 }),
-        wmlValueString()
-      )
-    ).map(
-      ([key, keyPadding, valuePadding, value]) => `${key}${' '.repeat(keyPadding)}=${' '.repeat(valuePadding)}"${value}"`,
-      (attribute) => {
-        if (typeof attribute !== 'string') {
-          throw new Error('Invalid type')
-        }
-
-        const segments = fullAttributeStringUnmapper(attribute)
-        return [segments.key, segments.keyPadding, segments.valuePadding, segments.value]
+  return fc.tuple(
+    wmlName(),
+    fc.nat({ max: 5 }),
+    fc.nat({ max: 5 }),
+    wmlValueString()
+  ).map(
+    ([key, keyPadding, valuePadding, value]) => `${key}${' '.repeat(keyPadding)}=${' '.repeat(valuePadding)}"${value}"`,
+    (attribute) => {
+      if (typeof attribute !== 'string') {
+        throw new Error('Invalid type')
       }
-    )
+
+      const segments = fullAttributeStringUnmapper(attribute)
+      return [segments.key, segments.keyPadding, segments.valuePadding, segments.value]
+    }
   )
 }
 
