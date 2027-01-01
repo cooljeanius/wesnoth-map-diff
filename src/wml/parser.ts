@@ -35,7 +35,12 @@ const WmlLang = createLanguage({
         .map((lines) => {
           const attrsArray = lines.filter(line => typeof line !== 'string')
           const attrsObj = attrsArray.reduce((acc, attr) => {
-            acc[attr.key] = attr.value
+            Object.defineProperty(acc, attr.key, {
+              value: attr.value,
+              writable: true,
+              enumerable: true,
+              configurable: true,
+            })
             return acc
           }, {})
           return [tagName, attrsObj]
