@@ -24,6 +24,10 @@ npm run build:dev
 node ./build/index.js old.map new.map output.png
 ```
 
+For a newly added map, provide an empty file (or `/dev/null` on Unix) as the old map.
+The output shows a blank left side and the new map on the right. The new map file
+must not be empty; missing files are reported as errors.
+
 ## Contributing
 
 Run tests:

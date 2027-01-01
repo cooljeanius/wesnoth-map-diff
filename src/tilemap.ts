@@ -9,6 +9,10 @@ type Tile = {
 type Tilemap = Tile[][]
 
 const parseRawMap = (rawMap: string) => {
+  if (rawMap.length === 0) {
+    return []
+  }
+
   return rawMap
     .slice(0, -1)
     .split('\n')
