@@ -59,97 +59,114 @@ const paint = async (
   outputFilename: string,
   images: ImagesGetter
 ) => {
-  const diffs = tilemap.diff(oldTilemap, newTilemap)
+  if (newTilemap.length === 0) {
+    throw new Error('The new map must not be empty')
+  }
 
-  const { height, width } = imageSize(oldTilemap, Math.min(diffs.length, maxLinesOnNotes))
+  const isNewMap = oldTilemap.length === 0
+  const diffs = isNewMap ? [] : tilemap.diff(oldTilemap, newTilemap)
+
+  const { height, width } = imageSize(isNewMap ? newTilemap : oldTilemap, Math.min(diffs.length, maxLinesOnNotes))
 
   const diffImageWidth = width * 2 + tileImageSize
   const diffImageHeight = height
 
-  new Jimp(diffImageWidth, diffImageHeight, async (_err, output) => {
-    output.opaque()
-
-    const fontPath = path.resolve(__dirname, '../font/DejaVuSansMono.fnt')
-    const font = await Jimp.loadFont(fontPath)
-
-    const paintAxis = (map: Tilemap, side: Side) => {
-      const leftPadding = side === 'left'
-        ? 0
-        : width + axisMargin
-
-      const { tilemapWidth, tilemapHeight } = tilemap.size(map)
-
-      for (let i = 0; i < tilemapWidth; i++) {
-        const [imageX] = getTileImageCoordenates(i, 0)
-
-        output.print(font, leftPadding + imageX, 0, i)
+  const output = await new Promise<Jimp>((resolve, reject) => {
+    new Jimp(diffImageWidth, diffImageHeight, (err, image) => {
+      if (err) {
+        reject(err)
+      } else {
+        resolve(image)
       }
-
-      for (let i = 0; i < tilemapHeight; i++) {
-        const [, imageY] = getTileImageCoordenates(0, i)
-
-        output.print(font, leftPadding, imageY, i)
-      }
-    }
-
-    const paintNotes = () => {
-      const getTileCode = (tile: Tile) => {
-        const player = tile.player ? `${tile.player} ` : ''
-        const miscCode = tile.miscCode ? `^${tile.miscCode}` : ''
-
-        return `${player}${tile.baseCode}${miscCode}`
-      }
-
-      const getLineY = (line: number) => (diffImageHeight - slicedDiffs.length * 36) + (line - 1) * 36
-
-      const slicedDiffs = diffs.slice(0, maxLinesOnNotes - 1)
-
-      slicedDiffs.forEach(([x, y], i) => {
-        const previousTile = oldTilemap[y][x]
-        const newTile = newTilemap[y][x]
-
-        const xString = `${x}`.padStart(2, '0')
-        const yString = `${y}`.padStart(2, '0')
-        const diffLine = `[${xString}:${yString}] ${getTileCode(previousTile).padStart(8)} -> ${getTileCode(newTile)}`
-
-        output.print(font, 0, getLineY(i), diffLine)
-      })
-
-      if (diffs.length !== slicedDiffs.length) {
-        output.print(font, 0, getLineY(maxLinesOnNotes - 1), '... and other changes')
-      }
-    }
-
-    const paintTilemap = (map: Tilemap, side: Side) => {
-      const leftPadding = side === 'left'
-        ? 0
-        : width + tileImageSize
-
-      const { paintTile, paintPlayer } = producePainters(output, images, leftPadding)
-
-      tilemap.walkthrough(map, ({ x, y, baseCode, miscCode, player }) => {
-        const [imageX, imageY] = getTileImageCoordenates(x, y)
-
-        paintTile(imageX, imageY, baseCode, miscCode)
-        paintPlayer(imageX, imageY, player)
-      })
-
-      diffs.forEach(([x, y]) => {
-        const [imageX, imageY] = getTileImageCoordenates(x, y)
-
-        output.composite(images.focus, imageX + leftPadding, imageY)
-      })
-    }
-
-    paintAxis(oldTilemap, 'left')
-    paintAxis(oldTilemap, 'right')
-    paintNotes()
-
-    paintTilemap(oldTilemap, 'left')
-    paintTilemap(newTilemap, 'right')
-
-    output.write(outputFilename)
+    })
   })
+
+  output.opaque()
+
+  const fontPath = path.resolve(__dirname, '../font/DejaVuSansMono.fnt')
+  const font = await Jimp.loadFont(fontPath)
+
+  const paintAxis = (map: Tilemap, side: Side) => {
+    const leftPadding = side === 'left'
+      ? 0
+      : width + axisMargin
+
+    const { tilemapWidth, tilemapHeight } = tilemap.size(map)
+
+    for (let i = 0; i < tilemapWidth; i++) {
+      const [imageX] = getTileImageCoordenates(i, 0)
+
+      output.print(font, leftPadding + imageX, 0, i)
+    }
+
+    for (let i = 0; i < tilemapHeight; i++) {
+      const [, imageY] = getTileImageCoordenates(0, i)
+
+      output.print(font, leftPadding, imageY, i)
+    }
+  }
+
+  const paintNotes = () => {
+    const getTileCode = (tile: Tile) => {
+      const player = tile.player ? `${tile.player} ` : ''
+      const miscCode = tile.miscCode ? `^${tile.miscCode}` : ''
+
+      return `${player}${tile.baseCode}${miscCode}`
+    }
+
+    const getLineY = (line: number) => (diffImageHeight - slicedDiffs.length * 36) + (line - 1) * 36
+
+    const slicedDiffs = diffs.slice(0, maxLinesOnNotes - 1)
+
+    slicedDiffs.forEach(([x, y], i) => {
+      const previousTile = oldTilemap[y][x]
+      const newTile = newTilemap[y][x]
+
+      const xString = `${x}`.padStart(2, '0')
+      const yString = `${y}`.padStart(2, '0')
+      const diffLine = `[${xString}:${yString}] ${getTileCode(previousTile).padStart(8)} -> ${getTileCode(newTile)}`
+
+      output.print(font, 0, getLineY(i), diffLine)
+    })
+
+    if (diffs.length !== slicedDiffs.length) {
+      output.print(font, 0, getLineY(maxLinesOnNotes - 1), '... and other changes')
+    }
+  }
+
+  const paintTilemap = (map: Tilemap, side: Side) => {
+    const leftPadding = side === 'left'
+      ? 0
+      : width + tileImageSize
+
+    const { paintTile, paintPlayer } = producePainters(output, images, leftPadding)
+
+    tilemap.walkthrough(map, ({ x, y, baseCode, miscCode, player }) => {
+      const [imageX, imageY] = getTileImageCoordenates(x, y)
+
+      paintTile(imageX, imageY, baseCode, miscCode)
+      paintPlayer(imageX, imageY, player)
+    })
+
+    diffs.forEach(([x, y]) => {
+      const [imageX, imageY] = getTileImageCoordenates(x, y)
+
+      output.composite(images.focus, imageX + leftPadding, imageY)
+    })
+  }
+
+  if (!isNewMap) {
+    paintAxis(oldTilemap, 'left')
+  }
+  paintAxis(isNewMap ? newTilemap : oldTilemap, 'right')
+  paintNotes()
+
+  if (!isNewMap) {
+    paintTilemap(oldTilemap, 'left')
+  }
+  paintTilemap(newTilemap, 'right')
+
+  await output.writeAsync(outputFilename)
 }
 
 export default paint
